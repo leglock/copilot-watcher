@@ -4,7 +4,7 @@
 
 <div align="center">
 
-![House painter sitting next to a fan, waiting for paint to dry](https://media.giphy.com/media/SCbw92UKOMh2oynnht/giphy.gif)
+![Wile E. Coyote scanning the horizon with binoculars](https://media.tenor.com/ACBGhLB0v0gAAAAd/looney-tunes-telescope.gif)
 
 *Live footage of `CheckCopilotModels` between adds and removes.*
 
