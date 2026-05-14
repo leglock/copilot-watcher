@@ -1,39 +1,43 @@
 using CopilotWatcher.Services;
+using Microsoft.Extensions.Options;
 
 namespace CopilotWatcher;
 
 public sealed class Worker : BackgroundService
 {
-    private const int IntervalMinutes = 15;
-
     private readonly ICopilotModelChecker _checker;
     private readonly ILogger<Worker> _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly int _intervalHours;
 
-    public Worker(ICopilotModelChecker checker, ILogger<Worker> logger, TimeProvider timeProvider)
+    public Worker(
+        ICopilotModelChecker checker,
+        ILogger<Worker> logger,
+        TimeProvider timeProvider,
+        IOptions<WorkerOptions> options)
     {
         _checker = checker;
         _logger = logger;
         _timeProvider = timeProvider;
+        _intervalHours = options.Value.IntervalHours;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation(
-            "CopilotWatcher worker started; aligning to {Interval}-minute boundaries.",
-            IntervalMinutes);
+            "CopilotWatcher worker started; aligning to {Interval}-hour boundaries (anchored to local midnight).",
+            _intervalHours);
 
         while (!stoppingToken.IsCancellationRequested)
         {
             var now = _timeProvider.GetLocalNow();
-            var nextTick = NextBoundary(now);
-            var delay = nextTick - now;
+            var nextTick = NextBoundary(now, _intervalHours);
 
-            _logger.LogDebug("Next CheckCopilotModels run scheduled for {NextTick:o}.", nextTick);
+            _logger.LogInformation("Next CheckCopilotModels run scheduled for {NextTick:o}.", nextTick);
 
             try
             {
-                await Task.Delay(delay, _timeProvider, stoppingToken);
+                await Task.Delay(nextTick - now, _timeProvider, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -44,13 +48,10 @@ public sealed class Worker : BackgroundService
         }
     }
 
-    internal static DateTimeOffset NextBoundary(DateTimeOffset now)
+    internal static DateTimeOffset NextBoundary(DateTimeOffset now, int intervalHours)
     {
-        var minutesToAdd = IntervalMinutes - (now.Minute % IntervalMinutes);
-        var candidate = new DateTimeOffset(
-                now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, now.Offset)
-            .AddMinutes(minutesToAdd);
-
-        return candidate <= now ? candidate.AddMinutes(IntervalMinutes) : candidate;
+        var midnight = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, now.Offset);
+        var hoursToAdd = intervalHours - (now.Hour % intervalHours);
+        return midnight.AddHours(now.Hour + hoursToAdd);
     }
 }

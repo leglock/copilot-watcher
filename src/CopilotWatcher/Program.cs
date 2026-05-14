@@ -11,6 +11,14 @@ public class Program
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ICopilotModelChecker, CopilotModelChecker>();
 
+        builder.Services.AddOptions<WorkerOptions>()
+            .Bind(builder.Configuration.GetSection(WorkerOptions.SectionName))
+            .Validate(
+                o => WorkerOptions.AllowedIntervalHours.Contains(o.IntervalHours),
+                $"Worker:IntervalHours must be one of {string.Join(", ", WorkerOptions.AllowedIntervalHours)} " +
+                "(divisors of 24 so boundaries land on clean clock-face positions).")
+            .ValidateOnStart();
+
         var runOnce = args.Any(a => string.Equals(a, "--run-once", StringComparison.OrdinalIgnoreCase));
 
         if (runOnce)
