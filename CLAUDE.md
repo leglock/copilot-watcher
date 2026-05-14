@@ -56,14 +56,17 @@ Fetch / parse failures are caught (excluding `OperationCanceledException`), logg
 
 **`Services/PushoverNotifier.cs`** — Optional push-notification side-channel. POSTs an aggregated summary ("Added (N): …  Removed (M): …") to `https://api.pushover.net/1/messages.json` when both `Pushover:Token` and `Pushover:User` are set and the tick produced at least one add/remove. No-ops in every other case. Delivery failures are caught, logged as warnings, and never abort the check or stop the cache write.
 
+**Logging pipeline** — `Program.cs` registers **Serilog** as the logging provider for both execution paths. Console output is unconditional; a daily-rolling file sink writes to `~/.copilot-watcher/logs/copilot-watcher-YYYYMMDD.log` with a 31-file retention limit when `FileLogging:Enabled` is `true` (the default). Log-level config lives under the `Serilog` section in `appsettings.json` (e.g. `Serilog:MinimumLevel:Default`) — the `Microsoft.Extensions.Logging` `Logging:LogLevel` keys are **not** honored once Serilog owns the pipeline.
+
 ## Project conventions and gotchas
 
 - **`CopilotModel` must have a parameterless constructor.** YamlDotNet's default object factory cannot construct positional records — that's why the model uses `init`-only properties on a record with no positional constructor.
 - **Allowed `IntervalHours` values are constrained to divisors of 24** (`{1, 2, 3, 4, 6, 8, 12, 24}`). Other values fail at host startup via `ValidateOnStart()` with a clear error. The set lives in `WorkerOptions.AllowedIntervalHours`.
-- **Implicit usings are enabled** (Worker SDK default), so `Microsoft.Extensions.Hosting/Logging/DependencyInjection/Configuration` are in scope without `using` statements. Add explicit usings only for things outside the implicit set (e.g. `Microsoft.Extensions.Options`, `System.Text.Json`, `YamlDotNet.*`).
-- **Cache location** is hard-coded to `~/.copilot-watcher/models.json` (via `Environment.SpecialFolder.UserProfile`) — not configurable.
+- **Implicit usings are enabled** (Worker SDK default), so `Microsoft.Extensions.Hosting/Logging/DependencyInjection/Configuration` are in scope without `using` statements. Add explicit usings only for things outside the implicit set (e.g. `Microsoft.Extensions.Options`, `System.Text.Json`, `YamlDotNet.*`, `Serilog`).
+- **Cache location** is hard-coded to `~/.copilot-watcher/models.json` (via `Environment.SpecialFolder.UserProfile`) — not configurable. Log files share the same root at `~/.copilot-watcher/logs/`, also hard-coded.
 - The upstream YAML URL and cache file/directory names are `const` strings at the top of `CopilotModelChecker`. Change them there.
 - **`PushoverOptions` deliberately has no `ValidateOnStart()`** — leaving `Pushover:Token`/`Pushover:User` empty or absent is how you turn the feature off. Don't add validation that would crash startup just because the user hasn't opted in.
+- **File logging defaults to on.** Disable with `"FileLogging": { "Enabled": false }` in `appsettings.json` or `FileLogging__Enabled=false` as an env var. When disabled the sink is never registered — no directory is touched and no file is created.
 
 ## User-level rules that apply here
 

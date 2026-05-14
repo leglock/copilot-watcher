@@ -1,4 +1,5 @@
 using CopilotWatcher.Services;
+using Serilog;
 
 namespace CopilotWatcher;
 
@@ -7,6 +8,28 @@ public class Program
     public static async Task Main(string[] args)
     {
         var builder = Host.CreateApplicationBuilder(args);
+
+        builder.Services.AddSerilog((services, lc) =>
+        {
+            lc.ReadFrom.Configuration(builder.Configuration)
+              .ReadFrom.Services(services)
+              .WriteTo.Console();
+
+            if (builder.Configuration.GetValue("FileLogging:Enabled", true))
+            {
+                var logDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    ".copilot-watcher",
+                    "logs");
+                Directory.CreateDirectory(logDir);
+                lc.WriteTo.File(
+                    Path.Combine(logDir, "copilot-watcher-.log"),
+                    rollingInterval: RollingInterval.Day,
+                    retainedFileCountLimit: 31,
+                    shared: true);
+            }
+        });
+
         builder.Services.AddHttpClient();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IPushoverNotifier, PushoverNotifier>();
