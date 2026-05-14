@@ -2,9 +2,13 @@
 
 .NET 10 worker that runs a `CheckCopilotModels` routine on wall-clock boundaries anchored to local midnight (default: every hour at `:00`).
 
-![Pam from The Office squinting at two pictures: "they're the same picture"](https://media.tenor.com/ywyS7XmvG40AAAAd/they-are-the-same-picture-they%27re-the-same-picture.gif)
+<div align="center">
 
-*Corporate needs you to find the differences between yesterday's Copilot model list and today's. They're the same picture.*
+![House painter sitting next to a fan, waiting for paint to dry](https://media.giphy.com/media/SCbw92UKOMh2oynnht/giphy.gif)
+
+*Live footage of `CheckCopilotModels` between adds and removes.*
+
+</div>
 
 ## Requirements
 
