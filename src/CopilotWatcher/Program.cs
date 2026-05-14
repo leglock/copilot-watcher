@@ -7,6 +7,7 @@ public class Program
     public static async Task Main(string[] args)
     {
         var builder = Host.CreateApplicationBuilder(args);
+        builder.Services.AddHttpClient();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ICopilotModelChecker, CopilotModelChecker>();
 
