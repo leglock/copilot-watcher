@@ -28,11 +28,16 @@ public sealed class CopilotModelChecker : ICopilotModelChecker
     };
 
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IPushoverNotifier _notifier;
     private readonly ILogger<CopilotModelChecker> _logger;
 
-    public CopilotModelChecker(IHttpClientFactory httpClientFactory, ILogger<CopilotModelChecker> logger)
+    public CopilotModelChecker(
+        IHttpClientFactory httpClientFactory,
+        IPushoverNotifier notifier,
+        ILogger<CopilotModelChecker> logger)
     {
         _httpClientFactory = httpClientFactory;
+        _notifier = notifier;
         _logger = logger;
     }
 
@@ -60,7 +65,9 @@ public sealed class CopilotModelChecker : ICopilotModelChecker
         }
         else
         {
-            LogDiff(previous, current);
+            var (added, removed) = ComputeDiff(previous, current);
+            LogDiff(added, removed, current.Count);
+            await _notifier.NotifyChangesAsync(added, removed, cancellationToken);
         }
 
         await SaveCacheAsync(cachePath, current, cancellationToken);
@@ -106,25 +113,35 @@ public sealed class CopilotModelChecker : ICopilotModelChecker
         File.Move(tmp, path, overwrite: true);
     }
 
-    private void LogDiff(IReadOnlyList<CopilotModel> previous, IReadOnlyList<CopilotModel> current)
+    private static (IReadOnlyList<CopilotModel> Added, IReadOnlyList<CopilotModel> Removed) ComputeDiff(
+        IReadOnlyList<CopilotModel> previous, IReadOnlyList<CopilotModel> current)
     {
         var previousByName = previous.ToDictionary(m => m.Name, StringComparer.Ordinal);
         var currentByName = current.ToDictionary(m => m.Name, StringComparer.Ordinal);
 
-        var added = currentByName.Keys.Except(previousByName.Keys).OrderBy(n => n, StringComparer.Ordinal).ToList();
-        var removed = previousByName.Keys.Except(currentByName.Keys).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        var added = currentByName.Keys.Except(previousByName.Keys)
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .Select(n => currentByName[n])
+            .ToList();
+        var removed = previousByName.Keys.Except(currentByName.Keys)
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .Select(n => previousByName[n])
+            .ToList();
 
-        foreach (var name in added)
+        return (added, removed);
+    }
+
+    private void LogDiff(IReadOnlyList<CopilotModel> added, IReadOnlyList<CopilotModel> removed, int totalCount)
+    {
+        foreach (var model in added)
         {
-            var model = currentByName[name];
             _logger.LogInformation(
                 "Copilot model added: {Name} (provider={Provider}, status={Status}).",
                 model.Name, model.Provider, model.ReleaseStatus);
         }
 
-        foreach (var name in removed)
+        foreach (var model in removed)
         {
-            var model = previousByName[name];
             _logger.LogInformation(
                 "Copilot model removed: {Name} (was provider={Provider}, status={Status}).",
                 model.Name, model.Provider, model.ReleaseStatus);
@@ -132,7 +149,7 @@ public sealed class CopilotModelChecker : ICopilotModelChecker
 
         if (added.Count == 0 && removed.Count == 0)
         {
-            _logger.LogInformation("Copilot model list unchanged ({Count} models).", current.Count);
+            _logger.LogInformation("Copilot model list unchanged ({Count} models).", totalCount);
         }
     }
 }

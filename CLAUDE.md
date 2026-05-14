@@ -32,13 +32,13 @@ There is no test project yet.
 
 ## Architecture
 
-Three small classes do all the work; the interesting behavior is in how they compose.
+A handful of small classes do all the work; the interesting behavior is in how they compose.
 
 **`Program.cs`** — Two execution paths sharing the same DI container:
 - If `args` contains `--run-once`, resolves `ICopilotModelChecker` and calls `CheckAsync` once, then exits.
 - Otherwise registers `Worker` as a hosted service and runs the host normally.
 
-Both paths register `IHttpClientFactory`, `TimeProvider.System`, `ICopilotModelChecker` (singleton), and `WorkerOptions` (bound from `Worker` section with `ValidateOnStart()`).
+Both paths register `IHttpClientFactory`, `TimeProvider.System`, `ICopilotModelChecker` (singleton), `IPushoverNotifier` (singleton), `WorkerOptions` (bound from `Worker` section with `ValidateOnStart()`), and `PushoverOptions` (bound from `Pushover` section, no validation — absence is the off-switch).
 
 **`Worker.cs`** — `BackgroundService` that aligns to wall-clock boundaries anchored to local midnight. On each iteration it computes `NextBoundary(now, intervalHours)`, `Task.Delay`s to that absolute instant via the injected `TimeProvider`, then calls `_checker.CheckAsync`. Important properties:
 - **Does not fire immediately on startup** — the loop computes the next boundary first and waits. `--run-once` is the way to trigger an on-demand run.
@@ -49,10 +49,12 @@ Both paths register `IHttpClientFactory`, `TimeProvider.System`, `ICopilotModelC
 1. Fetches the YAML via `IHttpClientFactory.CreateClient(nameof(CopilotModelChecker))`.
 2. Parses with a static `YamlDotNet` deserializer (`UnderscoredNamingConvention`).
 3. Loads the prior snapshot from `~/.copilot-watcher/models.json` (System.Text.Json, snake_case).
-4. Diffs by `Name` (ordinal). First run logs a silent capture; subsequent runs emit one `Copilot model added/removed: …` line per change or `Copilot model list unchanged (N models).` when identical.
+4. Diffs by `Name` (ordinal) via `ComputeDiff`. First run logs a silent capture; subsequent runs emit one `Copilot model added/removed: …` line per change or `Copilot model list unchanged (N models).` when identical, then hand the diff to `IPushoverNotifier`.
 5. Writes the new snapshot to `models.json.tmp` and `File.Move`s it over — atomic so a crash mid-write can't corrupt the cache.
 
 Fetch / parse failures are caught (excluding `OperationCanceledException`), logged, and the cache is left untouched so the next tick retries. A corrupt cache file is treated as "no prior snapshot" and overwritten on the next successful run.
+
+**`Services/PushoverNotifier.cs`** — Optional push-notification side-channel. POSTs an aggregated summary ("Added (N): …  Removed (M): …") to `https://api.pushover.net/1/messages.json` when both `Pushover:Token` and `Pushover:User` are set and the tick produced at least one add/remove. No-ops in every other case. Delivery failures are caught, logged as warnings, and never abort the check or stop the cache write.
 
 ## Project conventions and gotchas
 
@@ -61,6 +63,7 @@ Fetch / parse failures are caught (excluding `OperationCanceledException`), logg
 - **Implicit usings are enabled** (Worker SDK default), so `Microsoft.Extensions.Hosting/Logging/DependencyInjection/Configuration` are in scope without `using` statements. Add explicit usings only for things outside the implicit set (e.g. `Microsoft.Extensions.Options`, `System.Text.Json`, `YamlDotNet.*`).
 - **Cache location** is hard-coded to `~/.copilot-watcher/models.json` (via `Environment.SpecialFolder.UserProfile`) — not configurable.
 - The upstream YAML URL and cache file/directory names are `const` strings at the top of `CopilotModelChecker`. Change them there.
+- **`PushoverOptions` deliberately has no `ValidateOnStart()`** — leaving `Pushover:Token`/`Pushover:User` empty or absent is how you turn the feature off. Don't add validation that would crash startup just because the user hasn't opted in.
 
 ## User-level rules that apply here
 

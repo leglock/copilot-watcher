@@ -56,6 +56,34 @@ Worker__IntervalHours=6 dotnet run --project src/CopilotWatcher
 dotnet run --project src/CopilotWatcher -- --Worker:IntervalHours=6
 ```
 
+## Notifications (optional)
+
+Push a notification via [Pushover](https://pushover.net/) whenever a model is
+added or removed. Disabled by default: when `Pushover:Token` or `Pushover:User`
+is empty/missing, the worker logs as usual and sends nothing.
+
+When both are set, each tick that finds at least one add/remove sends **one**
+summary push (title: `CopilotWatcher`) listing all the changes. Ticks where the
+list is unchanged send nothing, and the silent initial-baseline capture stays
+silent.
+
+Recommended setup via User Secrets (so credentials stay out of the repo):
+
+```bash
+cd src/CopilotWatcher
+dotnet user-secrets set "Pushover:Token" "<app-token>"
+dotnet user-secrets set "Pushover:User"  "<user-key>"
+```
+
+Or via environment variables:
+
+```bash
+Pushover__Token=<app-token> Pushover__User=<user-key> dotnet run --project src/CopilotWatcher
+```
+
+Pushover delivery failures are logged as warnings and do not affect the check
+or the cache update — the next tick simply tries again.
+
 ## Build
 
 ```bash
