@@ -48,17 +48,24 @@ docker compose up -d --build
 docker compose logs -f copilot-watcher
 ```
 
-Cached snapshot and logs land under `/data` inside the container (named volume `copilot-watcher-data`). To override the schedule or wire up Pushover, uncomment the relevant lines in `compose.yml`:
+Cached snapshot and logs land under `/data` inside the container (named volume `copilot-watcher-data`).
 
-```yaml
-    environment:
-      - TZ=America/New_York            # schedule anchors to local midnight in this TZ
-      - Worker__IntervalHours=6
-      - Pushover__Token=<app-token>
-      - Pushover__User=<user-key>
+To override the schedule or wire up Pushover, copy `.env.example` to `.env` next to `compose.yml` and fill in the values. `.env` is gitignored — credentials stay on the host:
+
+```bash
+cp .env.example .env
+# edit .env
+docker compose up -d
 ```
 
-Alternatively, drop those values into a `.env` file next to `compose.yml`; Compose auto-loads it.
+Available keys (all optional; sensible defaults apply when missing):
+
+```
+TZ=America/New_York
+Worker__IntervalHours=1
+Pushover__Token=<app-token>
+Pushover__User=<user-key>
+```
 
 ## Configuration
 

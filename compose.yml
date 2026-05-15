@@ -7,10 +7,10 @@ services:
     volumes:
       - copilot-watcher-data:/data
     environment:
-      - TZ=UTC
-      # - Worker__IntervalHours=1
-      # - Pushover__Token=
-      # - Pushover__User=
+      - TZ=${TZ:-UTC}
+      - Worker__IntervalHours=${Worker__IntervalHours:-1}
+      - Pushover__Token=${Pushover__Token:-}
+      - Pushover__User=${Pushover__User:-}
 
 volumes:
   copilot-watcher-data:
