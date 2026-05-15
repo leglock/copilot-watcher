@@ -67,6 +67,7 @@ Fetch / parse failures are caught (excluding `OperationCanceledException`), logg
 - The upstream YAML URL and cache file/directory names are `const` strings at the top of `CopilotModelChecker`. Change them there.
 - **`PushoverOptions` deliberately has no `ValidateOnStart()`** — leaving `Pushover:Token`/`Pushover:User` empty or absent is how you turn the feature off. Don't add validation that would crash startup just because the user hasn't opted in.
 - **File logging defaults to on.** Disable with `"FileLogging": { "Enabled": false }` in `appsettings.json` or `FileLogging__Enabled=false` as an env var. When disabled the sink is never registered — no directory is touched and no file is created.
+- **Docker / data directory.** The data directory (snapshot JSON + Serilog file sink) is configurable via `Data:Directory` (env: `Data__Directory`). Unset/empty falls back to `~/.copilot-watcher` — i.e. host runs behave exactly as before. The Docker image sets `Data__Directory=/data` and the `compose.yml` mounts a named volume there. Both `Program.cs` and `CopilotModelChecker` resolve the path through `DataOptions.ResolveDirectory(...)` — keep them in sync via that helper.
 
 ## User-level rules that apply here
 
