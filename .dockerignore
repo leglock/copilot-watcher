@@ -1,0 +1,23 @@
+# Build outputs
+**/bin/
+**/obj/
+
+# VCS / IDE
+.git/
+.gitignore
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+
+# Docs and design artifacts not needed in the image
+docs/
+README.md
+CLAUDE.md
+
+# Docker artifacts themselves
+Dockerfile
+.dockerignore
+compose.yml
+docker-compose.yml
