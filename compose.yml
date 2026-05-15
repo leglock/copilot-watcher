@@ -1,0 +1,16 @@
+services:
+  copilot-watcher:
+    build: .
+    image: copilot-watcher:latest
+    container_name: copilot-watcher
+    restart: unless-stopped
+    volumes:
+      - copilot-watcher-data:/data
+    environment:
+      - TZ=UTC
+      # - Worker__IntervalHours=1
+      # - Pushover__Token=
+      # - Pushover__User=
+
+volumes:
+  copilot-watcher-data:
