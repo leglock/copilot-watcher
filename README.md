@@ -39,6 +39,27 @@ One-shot mode (run the routine once and exit):
 dotnet run --project src/CopilotWatcher -- --run-once
 ```
 
+## Run with Docker
+
+Long-running self-host via Compose. The snapshot and log files live in a named volume so they survive container restarts:
+
+```bash
+docker compose up -d --build
+docker compose logs -f copilot-watcher
+```
+
+Cached snapshot and logs land under `/data` inside the container (named volume `copilot-watcher-data`). To override the schedule or wire up Pushover, uncomment the relevant lines in `compose.yml`:
+
+```yaml
+    environment:
+      - TZ=America/New_York            # schedule anchors to local midnight in this TZ
+      - Worker__IntervalHours=6
+      - Pushover__Token=<app-token>
+      - Pushover__User=<user-key>
+```
+
+Alternatively, drop those values into a `.env` file next to `compose.yml`; Compose auto-loads it.
+
 ## Configuration
 
 `appsettings.json` → `Worker:IntervalHours` controls the schedule (default `1`).
