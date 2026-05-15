@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -13,7 +14,6 @@ public sealed class CopilotModelChecker : ICopilotModelChecker
 {
     private const string ModelListUrl =
         "https://raw.githubusercontent.com/github/docs/refs/heads/main/data/tables/copilot/model-release-status.yml";
-    private const string CacheDirectoryName = ".copilot-watcher";
     private const string CacheFileName = "models.json";
 
     private static readonly IDeserializer YamlDeserializer = new DeserializerBuilder()
@@ -27,6 +27,7 @@ public sealed class CopilotModelChecker : ICopilotModelChecker
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
     };
 
+    private readonly string _dataDirectory;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IPushoverNotifier _notifier;
     private readonly ILogger<CopilotModelChecker> _logger;
@@ -34,10 +35,12 @@ public sealed class CopilotModelChecker : ICopilotModelChecker
     public CopilotModelChecker(
         IHttpClientFactory httpClientFactory,
         IPushoverNotifier notifier,
+        IOptions<DataOptions> dataOptions,
         ILogger<CopilotModelChecker> logger)
     {
         _httpClientFactory = httpClientFactory;
         _notifier = notifier;
+        _dataDirectory = DataOptions.ResolveDirectory(dataOptions.Value.Directory);
         _logger = logger;
     }
 
@@ -80,12 +83,10 @@ public sealed class CopilotModelChecker : ICopilotModelChecker
         return YamlDeserializer.Deserialize<List<CopilotModel>>(yaml) ?? new List<CopilotModel>();
     }
 
-    private static string EnsureCachePath()
+    private string EnsureCachePath()
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var dir = Path.Combine(home, CacheDirectoryName);
-        Directory.CreateDirectory(dir);
-        return Path.Combine(dir, CacheFileName);
+        Directory.CreateDirectory(_dataDirectory);
+        return Path.Combine(_dataDirectory, CacheFileName);
     }
 
     private async Task<IReadOnlyList<CopilotModel>?> LoadCacheAsync(string path, CancellationToken cancellationToken)
