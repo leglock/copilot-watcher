@@ -17,10 +17,8 @@ public class Program
 
             if (builder.Configuration.GetValue("FileLogging:Enabled", true))
             {
-                var logDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                    ".copilot-watcher",
-                    "logs");
+                var dataDir = DataOptions.ResolveDirectory(builder.Configuration["Data:Directory"]);
+                var logDir = Path.Combine(dataDir, "logs");
                 Directory.CreateDirectory(logDir);
                 lc.WriteTo.File(
                     Path.Combine(logDir, "copilot-watcher-.log"),
@@ -45,6 +43,9 @@ public class Program
 
         builder.Services.AddOptions<PushoverOptions>()
             .Bind(builder.Configuration.GetSection(PushoverOptions.SectionName));
+
+        builder.Services.AddOptions<DataOptions>()
+            .Bind(builder.Configuration.GetSection(DataOptions.SectionName));
 
         var runOnce = args.Any(a => string.Equals(a, "--run-once", StringComparison.OrdinalIgnoreCase));
 
